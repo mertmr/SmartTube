@@ -2,6 +2,7 @@ package com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers;
 
 import android.os.Build.VERSION;
 
+import com.liskovsoft.smartyoutubetv2.common.exoplayer.controller.WarmPlayer;
 import android.os.SystemClock;
 import com.liskovsoft.mediaserviceinterfaces.ServiceManager;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaFormat;
@@ -97,6 +98,7 @@ public class VideoLoaderController extends BasePlayerController {
             loadVideo(item); // force play immediately even the same video
         } else {
             mPendingVideo = item;
+            WarmPlayer.reserve(item);
             // Overlap the selected video's lookup with activity and engine creation.
             if (canStartEarly(item)) {
                 mOpeningTime = SystemClock.elapsedRealtime();

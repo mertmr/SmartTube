@@ -77,13 +77,13 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
 
     @Override
     public void onViewPaused() {
-        mFocusPreloader.cancel();
+        mFocusPreloader.leave();
         super.onViewPaused();
     }
 
     @Override
     public void onViewDestroyed() {
-        mFocusPreloader.cancel();
+        mFocusPreloader.leave();
         super.onViewDestroyed();
         disposeActions();
     }

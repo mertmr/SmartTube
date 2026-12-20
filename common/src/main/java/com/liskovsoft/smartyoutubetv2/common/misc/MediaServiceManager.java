@@ -1,5 +1,6 @@
 package com.liskovsoft.smartyoutubetv2.common.misc;
 
+import com.liskovsoft.smartyoutubetv2.common.exoplayer.controller.WarmPlayer;
 import android.content.Context;
 import android.util.Pair;
 
@@ -461,6 +462,7 @@ public class MediaServiceManager implements OnAccountChange {
 
     @Override
     public void onAccountChanged(Account account) {
+        WarmPlayer.discard();
         for (AccountChangeListener listener : mAccountListeners) {
             listener.onAccountChanged(account);
         }

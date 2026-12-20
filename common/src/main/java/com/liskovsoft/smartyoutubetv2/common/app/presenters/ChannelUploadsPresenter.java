@@ -68,13 +68,13 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
 
     @Override
     public void onViewPaused() {
-        mFocusPreloader.cancel();
+        mFocusPreloader.leave();
         super.onViewPaused();
     }
 
     @Override
     public void onViewDestroyed() {
-        mFocusPreloader.cancel();
+        mFocusPreloader.leave();
         super.onViewDestroyed();
         disposeActions();
     }

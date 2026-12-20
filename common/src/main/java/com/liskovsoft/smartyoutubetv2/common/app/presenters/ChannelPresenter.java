@@ -80,13 +80,13 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
 
     @Override
     public void onViewPaused() {
-        mFocusPreloader.cancel();
+        mFocusPreloader.leave();
         super.onViewPaused();
     }
 
     @Override
     public void onViewDestroyed() {
-        mFocusPreloader.cancel();
+        mFocusPreloader.leave();
         super.onViewDestroyed();
         disposeActions();
     }

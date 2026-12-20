@@ -131,7 +131,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
     @Override
     public void onViewPaused() {
-        mFocusPreloader.cancel();
+        mFocusPreloader.leave();
         super.onViewPaused();
 
         saveSelectedItems();
@@ -409,7 +409,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
     @Override
     public void onViewDestroyed() {
-        mFocusPreloader.cancel();
+        mFocusPreloader.leave();
         super.onViewDestroyed();
         disposeActions();
         saveSelectedItems();

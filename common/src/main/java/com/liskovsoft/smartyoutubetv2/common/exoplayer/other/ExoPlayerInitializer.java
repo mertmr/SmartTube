@@ -34,6 +34,12 @@ public class ExoPlayerInitializer {
     private VolumeBooster mVolumeBooster;
     private float mVolumeBoost;
     private SimpleExoPlayer mPlayer;
+    private DefaultLoadControl mLoadControl;
+
+    public void setPreloading(boolean active) {
+        mLoadControl.setPreloading(active);
+        mPlayer.setPreloading(active);
+    }
     private static AudioAttributes sAudioAttributes;
 
     public ExoPlayerInitializer(Context context) {
@@ -49,13 +55,13 @@ public class ExoPlayerInitializer {
     }
 
     public SimpleExoPlayer createPlayer(Context context, DefaultRenderersFactory renderersFactory, DefaultTrackSelector trackSelector) {
-        DefaultLoadControl loadControl = createLoadControl();
+        mLoadControl = createLoadControl();
 
         // HDR fix?
         //trackSelector.setParameters(trackSelector.buildUponParameters().setTunnelingAudioSessionId(C.generateAudioSessionIdV21(context)));
 
         // Old initializer
-        SimpleExoPlayer player = ExoPlayerFactory.newSimpleInstance(context, renderersFactory, trackSelector, loadControl);
+        SimpleExoPlayer player = ExoPlayerFactory.newSimpleInstance(context, renderersFactory, trackSelector, mLoadControl);
 
         // New initializer
         //SimpleExoPlayer player = ExoPlayerFactory.newSimpleInstance(

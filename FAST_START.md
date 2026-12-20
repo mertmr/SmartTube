@@ -5,8 +5,8 @@ This experimental build uses the stfdroid flavor with the package ID
 
 Browse, search and channel screens request stream information after a video
 has been selected for at least 160 ms. This sends the focused video ID to
-YouTube even when you never press Play. It does not download video segments.
-Only one speculative request runs at a time, with at least one second
+YouTube even when you never press Play. Eligible videos also download audio and video while highlighted.
+Only one speculative format lookup runs at a time, with at least one second
 between starts. Live and upcoming items and child mode are excluded. Moving focus or
 leaving the screen cancels a pending timer. An already running lookup may
 delay a different selection because the service serializes lookups.
@@ -27,6 +27,20 @@ Use `adb logcat -s FastStart:D` to compare "Video requested" and "First frame
 rendered" timestamps for a single uninterrupted selection. This measures
 the interval from the player request to the renderer callback, excluding
 remote input latency. No titles, video IDs or URLs are included in these markers.
+
+## Third build
+
+For on-demand SABR playback, the app can create one paused ExoPlayer while
+browsing. It uses the configured track selector. The speculative load control
+stops requesting more chunks once the next load position is at least one
+second ahead. Entire segments and in-flight requests can exceed that target.
+This consumes bandwidth, memory and decoder resources even for skipped videos.
+
+The player expires after 15 seconds. It is released on a focus change, when
+leaving without selecting it, or on account change. A click reserves the engine
+for that video. The normal format lookup must return the same format object
+before the buffered stream can be shown. Other streams use regular preparation.
+The log marker "Using prepared stream" distinguishes reuse from normal starts.
 
 ## Build and compare
 

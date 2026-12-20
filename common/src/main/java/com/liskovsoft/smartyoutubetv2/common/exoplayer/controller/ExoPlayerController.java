@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.common.exoplayer.controller;
 
 import android.content.Context;
+import com.liskovsoft.smartyoutubetv2.common.exoplayer.other.ExoPlayerInitializer;
 import android.os.Build;
 import android.os.Build.VERSION;
 
@@ -90,7 +91,43 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
         mTrackSelectorManager.selectTrack(FormatItem.toMediaTrack(playerData.getFormat(FormatItem.TYPE_SUBTITLE)));
     }
 
+    private MediaItemFormatInfo mPreparedInfo;
+    private ExoPlayerInitializer mPreparedInitializer;
+
+    void preparePaused(SimpleExoPlayer player, MediaItemFormatInfo info) {
+        mTrackSelectorManager.setMergedSource(false);
+        mTrackSelectorManager.invalidate();
+        player.setPlayWhenReady(false);
+        player.prepare(mMediaSourceFactory.fromSabrFormatInfo(info));
+    }
+
+    void attachPaused(SimpleExoPlayer player, MediaItemFormatInfo info, ExoPlayerInitializer initializer) {
+        mPlayer = player;
+        mPreparedInfo = info;
+        mPreparedInitializer = initializer;
+        mAwaitingFirstFrame = true;
+        player.addVideoListener(mFrameListener);
+    }
+
+    private void finishPreloading() {
+        mPreparedInitializer.setPreloading(false);
+        mPreparedInitializer = null;
+        mPreparedInfo = null;
+        mPlayer.addListener(this);
+    }
+
     public void openSabr(MediaItemFormatInfo formatInfo) {
+        // Only reuse the exact object revalidated by the normal playback lookup.
+        if (mPreparedInfo == formatInfo && mPreparedInfo != null && mPlayer.getPlaybackError() == null) {
+            finishPreloading();
+            android.util.Log.d("FastStart", "Using prepared stream");
+            mOnSourceChanged = true;
+            mEventListener.onSourceChanged(getVideo());
+            if (mPlayer.getCurrentTrackGroups().length > 0) {
+                onTracksChanged(mPlayer.getCurrentTrackGroups(), mPlayer.getCurrentTrackSelections());
+            }
+            return;
+        }
         MediaSource mediaSource = mMediaSourceFactory.fromSabrFormatInfo(formatInfo);
         openMediaSource(mediaSource);
     }
@@ -155,6 +192,10 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
     }
 
     private void openMediaSource(MediaSource mediaSource) {
+        if (mPreparedInfo != null) {
+            mPlayer.stop(true);
+            finishPreloading();
+        }
         resetPlayerState(); // fixes occasional video artifacts and problems with quality switching
         setQualityInfo("");
 
@@ -233,7 +274,7 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
     }
     
     public boolean containsMedia() {
-        if (mPlayer == null) {
+        if (mPlayer == null || mPreparedInfo != null) {
             return false;
         }
 
@@ -241,6 +282,8 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
     }
     
     public void release() {
+        mPreparedInfo = null;
+        mPreparedInitializer = null;
         mTrackSelectorManager.release();
         mMediaSourceFactory.release();
         releasePlayer();

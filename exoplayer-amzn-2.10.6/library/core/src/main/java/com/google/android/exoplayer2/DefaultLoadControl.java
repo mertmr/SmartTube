@@ -248,6 +248,12 @@ public class DefaultLoadControl implements LoadControl {
 
   private int targetBufferSize;
   private boolean isBuffering;
+  private volatile boolean preloading;
+
+  /** Limit speculative loading to the first playable segment of each selected track. */
+  public void setPreloading(boolean preloading) {
+    this.preloading = preloading;
+  }
   private boolean hasVideo;
 
   /** Constructs a new instance, using the {@code DEFAULT_*} constants defined in this class. */
@@ -382,6 +388,9 @@ public class DefaultLoadControl implements LoadControl {
 
   @Override
   public boolean shouldContinueLoading(long bufferedDurationUs, float playbackSpeed) {
+    if (preloading && bufferedDurationUs >= 1_000_000L) {
+      return false;
+    }
     boolean targetBufferSizeReached = allocator.getTotalBytesAllocated() >= targetBufferSize;
     long minBufferUs = hasVideo ? minBufferVideoUs : minBufferAudioUs;
     if (playbackSpeed > 1) {

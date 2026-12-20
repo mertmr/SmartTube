@@ -316,9 +316,27 @@ public class SimpleExoPlayer extends BasePlayer
     }
   }
 
+  private boolean preloading;
+  @Nullable private Surface pendingSurface;
+
+  /** Keep a speculative player silent and offscreen until its source is confirmed. */
+  public void setPreloading(boolean active) {
+    verifyApplicationThread();
+    preloading = active;
+    if (!active && pendingSurface != null) {
+      Surface target = pendingSurface;
+      pendingSurface = null;
+      if (target.isValid()) setVideoSurface(target);
+    }
+  }
+
   @Override
   public void setVideoSurface(@Nullable Surface surface) {
     verifyApplicationThread();
+    if (preloading) {
+      pendingSurface = surface;
+      return;
+    }
     removeSurfaceCallbacks();
     setVideoSurfaceInternal(surface, false);
     int newSurfaceSize = surface == null ? 0 : C.LENGTH_UNSET;
@@ -923,6 +941,7 @@ public class SimpleExoPlayer extends BasePlayer
   @Override
   public void setPlayWhenReady(boolean playWhenReady) {
     verifyApplicationThread();
+    if (preloading && playWhenReady) return;
     @AudioFocusManager.PlayerCommand
     int playerCommand = audioFocusManager.handleSetPlayWhenReady(playWhenReady, getPlaybackState());
     updatePlayWhenReady(playWhenReady, playerCommand);
