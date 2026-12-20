@@ -48,6 +48,17 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
     private final TrackSelectorManager mTrackSelectorManager;
     private final TrackInfoFormatter2 mTrackFormatter;
     private boolean mOnSourceChanged;
+    private boolean mAwaitingFirstFrame;
+    private final com.google.android.exoplayer2.video.VideoListener mFrameListener =
+            new com.google.android.exoplayer2.video.VideoListener() {
+                @Override
+                public void onRenderedFirstFrame() {
+                    if (mAwaitingFirstFrame) {
+                        mAwaitingFirstFrame = false;
+                        android.util.Log.d("FastStart", "First frame rendered");
+                    }
+                }
+            };
     private WeakReference<Video> mVideo;
     private final PlayerEventListener mEventListener;
     private SimpleExoPlayer mPlayer;
@@ -151,6 +162,7 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
         mTrackSelectorManager.invalidate();
         mOnSourceChanged = true;
         mEventListener.onSourceChanged(getVideo());
+        mAwaitingFirstFrame = true;
         mPlayer.prepare(mediaSource);
     }
 
@@ -240,6 +252,7 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
     public void setPlayer(SimpleExoPlayer player) {
         mPlayer = player;
         player.addListener(this);
+        player.addVideoListener(mFrameListener);
     }
 
     //@Override
@@ -540,6 +553,7 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
         }
 
         try {
+            mPlayer.removeVideoListener(mFrameListener);
             mPlayer.removeListener(this);
             mPlayer.stop(true); // Cause input lags due to high cpu load?
             mPlayer.clearVideoSurface();

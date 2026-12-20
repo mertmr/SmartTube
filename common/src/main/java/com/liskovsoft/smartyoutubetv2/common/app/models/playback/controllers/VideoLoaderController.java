@@ -2,7 +2,7 @@ package com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers;
 
 import android.os.Build.VERSION;
 
-import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
+import android.os.SystemClock;
 import com.liskovsoft.mediaserviceinterfaces.ServiceManager;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaFormat;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
@@ -26,6 +26,8 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 
+import io.reactivex.Observable;
+import io.reactivex.android.schedulers.AndroidSchedulers;
 import io.reactivex.disposables.Disposable;
 
 public class VideoLoaderController extends BasePlayerController {
@@ -33,6 +35,9 @@ public class VideoLoaderController extends BasePlayerController {
     private static final int MIN_SHUFFLE_SIZE = 30;
     private final Playlist mPlaylist;
     private Video mPendingVideo;
+    private Observable<MediaItemFormatInfo> mOpeningLookup;
+    private Disposable mOpeningConnection;
+    private long mOpeningTime;
     private SuggestionsController mSuggestionsController;
     private ErrorFixerController mErrorFixerController;
     private Disposable mFormatInfoAction;
@@ -77,6 +82,8 @@ public class VideoLoaderController extends BasePlayerController {
             return;
         }
 
+        clearOpeningLookup();
+        android.util.Log.d("FastStart", "Video requested");
         item.isShuffled = false;
 
         if (!item.fromQueue && !item.belongsToPlaybackQueue()) {
@@ -90,6 +97,12 @@ public class VideoLoaderController extends BasePlayerController {
             loadVideo(item); // force play immediately even the same video
         } else {
             mPendingVideo = item;
+            // Overlap the selected video's lookup with activity and engine creation.
+            if (canStartEarly(item)) {
+                mOpeningTime = SystemClock.elapsedRealtime();
+                mOpeningLookup = requestFormats(item).replay(1)
+                        .autoConnect(0, connection -> mOpeningConnection = connection);
+            }
         }
     }
 
@@ -106,6 +119,7 @@ public class VideoLoaderController extends BasePlayerController {
 
     @Override
     public void onEngineReleased() {
+        clearOpeningLookup();
         disposeActions();
     }
 
@@ -245,6 +259,38 @@ public class VideoLoaderController extends BasePlayerController {
         }
     }
 
+    private boolean canStartEarly(Video item) {
+        return item.hasVideo() && !item.isLive && !item.isUpcoming &&
+                getContext() != null && !getGeneralData().isChildModeEnabled();
+    }
+
+    private Observable<MediaItemFormatInfo> requestFormats(Video video) {
+        ServiceManager service = YouTubeServiceManager.instance();
+        service.allowRestrictedVideos(!getGeneralData().isChildModeEnabled());
+        return service.getMediaItemService().getFormatInfoObserve(video.videoId);
+    }
+
+    private void clearOpeningLookup() {
+        RxHelper.disposeActions(mOpeningConnection);
+        mOpeningConnection = null;
+        mOpeningLookup = null;
+    }
+
+    private Observable<MediaItemFormatInfo> takeFormats(Video video) {
+        if (mOpeningLookup == null || video != mPendingVideo || !canStartEarly(video) ||
+                SystemClock.elapsedRealtime() - mOpeningTime > 5000) {
+            clearOpeningLookup();
+            return requestFormats(video);
+        }
+
+        // Consume once. Retries must always perform a fresh service lookup.
+        Disposable connection = mOpeningConnection;
+        Observable<MediaItemFormatInfo> lookup = mOpeningLookup;
+        mOpeningLookup = null;
+        mOpeningConnection = null;
+        return lookup.observeOn(AndroidSchedulers.mainThread()).doFinally(connection::dispose);
+    }
+
     private void loadFormatInfo(Video video) {
         if (getPlayer() == null) {
             return;
@@ -255,10 +301,7 @@ public class VideoLoaderController extends BasePlayerController {
         Utils.post(mShowProgressBar);
         disposeActions();
 
-        ServiceManager service = YouTubeServiceManager.instance();
-        service.allowRestrictedVideos(!getGeneralData().isChildModeEnabled());
-        MediaItemService mediaItemManager = service.getMediaItemService();
-        mFormatInfoAction = mediaItemManager.getFormatInfoObserve(video.videoId)
+        mFormatInfoAction = takeFormats(video)
                 .subscribe(this::processFormatInfo,
                            error -> {
                                getPlayer().showProgressBar(false);
