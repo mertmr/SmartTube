@@ -33,6 +33,7 @@ import io.reactivex.disposables.Disposable;
 import java.util.List;
 
 public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> implements VideoGroupPresenter {
+    private final FocusPreloader mFocusPreloader = new FocusPreloader(this);
     private static final String TAG = ChannelUploadsPresenter.class.getSimpleName();
     @SuppressLint("StaticFieldLeak")
     private static ChannelUploadsPresenter sInstance;
@@ -66,7 +67,14 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
     }
 
     @Override
+    public void onViewPaused() {
+        mFocusPreloader.cancel();
+        super.onViewPaused();
+    }
+
+    @Override
     public void onViewDestroyed() {
+        mFocusPreloader.cancel();
         super.onViewDestroyed();
         disposeActions();
     }
@@ -85,11 +93,13 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
 
     @Override
     public void onVideoItemSelected(Video item) {
+        mFocusPreloader.select(item);
         // NOP
     }
 
     @Override
     public void onVideoItemClicked(Video item) {
+        mFocusPreloader.cancel();
         VideoActionPresenter.instance(getContext()).apply(item);
     }
 

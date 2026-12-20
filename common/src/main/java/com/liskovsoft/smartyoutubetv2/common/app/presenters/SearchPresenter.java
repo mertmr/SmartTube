@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SearchPresenter extends BasePresenter<SearchView> implements VideoGroupPresenter {
+    private final FocusPreloader mFocusPreloader = new FocusPreloader(this);
     private static final String TAG = SearchPresenter.class.getSimpleName();
     @SuppressLint("StaticFieldLeak")
     private static SearchPresenter sInstance;
@@ -75,7 +76,14 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
     }
 
     @Override
+    public void onViewPaused() {
+        mFocusPreloader.cancel();
+        super.onViewPaused();
+    }
+
+    @Override
     public void onViewDestroyed() {
+        mFocusPreloader.cancel();
         super.onViewDestroyed();
         disposeActions();
     }
@@ -95,11 +103,13 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
 
     @Override
     public void onVideoItemSelected(Video item) {
+        mFocusPreloader.select(item);
         mCurrentVideo = item;
     }
 
     @Override
     public void onVideoItemClicked(Video item) {
+        mFocusPreloader.cancel();
         if (getView() == null) {
             return;
         }

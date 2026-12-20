@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ChannelPresenter extends BasePresenter<ChannelView> implements VideoGroupPresenter {
+    private final FocusPreloader mFocusPreloader = new FocusPreloader(this);
     private static final String TAG = ChannelPresenter.class.getSimpleName();
     @SuppressLint("StaticFieldLeak")
     private static ChannelPresenter sInstance;
@@ -78,7 +79,14 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     }
 
     @Override
+    public void onViewPaused() {
+        mFocusPreloader.cancel();
+        super.onViewPaused();
+    }
+
+    @Override
     public void onViewDestroyed() {
+        mFocusPreloader.cancel();
         super.onViewDestroyed();
         disposeActions();
     }
@@ -96,11 +104,13 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
 
     @Override
     public void onVideoItemSelected(Video item) {
+        mFocusPreloader.select(item);
         // NOP
     }
 
     @Override
     public void onVideoItemClicked(Video item) {
+        mFocusPreloader.cancel();
         VideoActionPresenter.instance(getContext()).apply(item);
     }
 

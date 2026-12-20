@@ -58,6 +58,7 @@ import io.reactivex.Observable;
 import io.reactivex.disposables.Disposable;
 
 public class BrowsePresenter extends BasePresenter<BrowseView> implements SectionPresenter, VideoGroupPresenter, AccountChangeListener {
+    private final FocusPreloader mFocusPreloader = new FocusPreloader(this);
     private static final String TAG = BrowsePresenter.class.getSimpleName();
     @SuppressLint("StaticFieldLeak")
     private static BrowsePresenter sInstance;
@@ -130,6 +131,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
     @Override
     public void onViewPaused() {
+        mFocusPreloader.cancel();
         super.onViewPaused();
 
         saveSelectedItems();
@@ -407,6 +409,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
     @Override
     public void onViewDestroyed() {
+        mFocusPreloader.cancel();
         super.onViewDestroyed();
         disposeActions();
         saveSelectedItems();
@@ -414,6 +417,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
     @Override
     public void onVideoItemSelected(Video item) {
+        mFocusPreloader.select(item);
         if (getView() == null) {
             return;
         }
@@ -431,6 +435,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
     @Override
     public void onVideoItemClicked(Video item) {
+        mFocusPreloader.cancel();
         if (getContext() == null) {
             return;
         }

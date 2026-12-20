@@ -1,0 +1,56 @@
+package com.liskovsoft.smartyoutubetv2.common.app.presenters;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
+import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
+
+import io.reactivex.disposables.Disposable;
+
+/** Main-thread focus debounce. Only resolve formats, never start the media player. */
+final class FocusPreloader {
+    private static final long DWELL_MS = 300;
+    private static final long MIN_INTERVAL_MS = 1500;
+    private static final Handler HANDLER = new Handler(Looper.getMainLooper());
+    private static Disposable inFlight;
+    private static long nextAllowed;
+    private final BasePresenter<?> owner;
+    private String pendingId;
+    private final Runnable start = this::preload;
+
+    FocusPreloader(BasePresenter<?> owner) {
+        this.owner = owner;
+    }
+
+    void select(Video item) {
+        cancel();
+        if (item != null && item.hasVideo() && !item.isLive && !item.isUpcoming) {
+            pendingId = item.videoId;
+            HANDLER.postAtTime(start, Math.max(SystemClock.uptimeMillis() + DWELL_MS, nextAllowed));
+        }
+    }
+
+    void cancel() {
+        HANDLER.removeCallbacks(start);
+        pendingId = null;
+    }
+
+    private void preload() {
+        String id = pendingId;
+        pendingId = null;
+        if (id == null || owner.getView() == null || owner.getContext() == null ||
+                PlaybackPresenter.instance(owner.getContext()).isPlaying() ||
+                (inFlight != null && !inFlight.isDisposed())) {
+            return;
+        }
+
+        // FormatInfoWrapper serializes requests and validates its single cached result.
+        // Let a started lookup finish so a click can reuse it without queuing more work.
+        nextAllowed = SystemClock.uptimeMillis() + MIN_INTERVAL_MS;
+        inFlight = YouTubeServiceManager.instance().getMediaItemService().getFormatInfoObserve(id)
+                .subscribe(info -> {}, error -> { /* Playback retries on demand. */ });
+    }
+}
